@@ -83,6 +83,16 @@ open class IOStream: NSObject {
     /// The lockQueue.
     public let lockQueue: DispatchQueue = .init(label: "com.haishinkit.HaishinKit.IOStream.lock", qos: .userInitiated)
 
+    private let captureStartLock = NSLock()
+    private var startsCaptureOnPublish = true
+
+    /// Start the framework's capture session when publishing. Callers that supply
+    /// their own camera and microphone samples can disable this before publish.
+    public var automaticallyStartsCaptureSession: Bool {
+        get { captureStartLock.withLock { startsCaptureOnPublish } }
+        set { captureStartLock.withLock { startsCaptureOnPublish = newValue } }
+    }
+
     /// The boolean value that indicates audio samples allow access or not.
     public internal(set) var audioSampleAccess = true
     /// The boolean value that indicates video samples allow access or not.
@@ -486,7 +496,9 @@ open class IOStream: NSObject {
             mixer.muxer = telly
             mixer.startRunning()
         case .publish:
-            mixer.session.startRunning()
+            if automaticallyStartsCaptureSession {
+                mixer.session.startRunning()
+            }
         case .publishing(let muxer):
             mixer.muxer = muxer
             mixer.startRunning()
