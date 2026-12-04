@@ -382,10 +382,17 @@ public enum SRTSocketOption: String, Sendable {
         case .string:
             return String(describing: value).data(using: .utf8)
         case .int:
-            var v: Int32 = 0
-            if let value = value as? Int {
-                v = Int32(value)
+            // URL query values arrive as strings. Reject invalid values rather
+            // than silently configuring zero (or trapping on a narrowing cast).
+            let parsed: Int32?
+            if let value = value as? String {
+                parsed = Int32(value)
+            } else if let value = value as? Int {
+                parsed = Int32(exactly: value)
+            } else {
+                parsed = nil
             }
+            guard var v = parsed else { return nil }
             return .init(Data(bytes: &v, count: MemoryLayout.size(ofValue: v)))
         case .int64:
             guard var v = value as? Int64 else {
