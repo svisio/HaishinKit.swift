@@ -395,9 +395,10 @@ public enum SRTSocketOption: String, Sendable {
             guard var v = parsed else { return nil }
             return .init(Data(bytes: &v, count: MemoryLayout.size(ofValue: v)))
         case .int64:
-            guard var v = value as? Int64 else {
-                return nil
-            }
+            // URLComponents supplies strings for maxbw and inputbw, including
+            // the zero value selecting libsrt's input-relative bandwidth mode.
+            let parsed = (value as? String).flatMap(Int64.init) ?? (value as? Int64)
+            guard var v = parsed else { return nil }
             return .init(Data(bytes: &v, count: MemoryLayout.size(ofValue: v)))
         case .bool:
             var v: Int32 = 0
