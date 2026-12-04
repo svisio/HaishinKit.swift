@@ -40,6 +40,17 @@ for key: SRTSocketOption in [.peerlatency, .rcvlatency] {
     check(srt_getsockopt(socket, 0, key.symbol, &value, &size) == 0, "read socket \(key)")
     check(value == 2000, "socket \(key) actually 2000 ms (got \(value))")
 }
+// A successfully parsed URL must change the real 64-bit socket option.
+for (text, expected) in [("0", Int64(0)), ("4294967296", Int64(4_294_967_296)), ("-1", Int64(-1))] {
+    check(SRTSocketOption.configure(socket, binding: .pre, options: options("maxbw=" + text)).isEmpty, "apply maxbw=" + text)
+    var actual: Int64 = -2
+    var size = Int32(MemoryLayout<Int64>.size)
+    check(srt_getsockopt(socket, 0, SRTO_MAXBW, &actual, &size) == 0 && actual == expected, "socket maxbw=" + text)
+}
+for text in ["1.5", "9223372036854775808", "invalid"] {
+    check(SRTSocketOption.maxbw.data(text) == nil, "reject invalid Int64 " + text)
+}
+check(SRTSocketOption.maxbw.data(Int64(0)) != nil, "typed Int64 supported")
 check(SRTSocketOption.configure(socket, binding: .pre, options: options("latency=bogus")) == ["latency"], "invalid URL latency reported as configuration failure")
 check(SRTSocketOption.configure(socket, binding: .pre, options: options("latency=-1")) == ["latency"], "libsrt rejects negative latency")
 check(SRTSocketOption.configure(socket, binding: .pre, options: options("streamid=publish:test=one")).isEmpty, "apply stream ID unchanged")
